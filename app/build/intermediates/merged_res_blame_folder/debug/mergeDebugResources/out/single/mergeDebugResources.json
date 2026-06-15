@@ -1,0 +1,70 @@
+[
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_bg_cover_placeholder.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/bg_cover_placeholder.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_ic_like.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/ic_like.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_bg_btn_publish.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/bg_btn_publish.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_ic_launcher_background.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/xml_file_paths.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/xml/file_paths.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/layout_activity_main.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/layout/activity_main.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/layout_activity_publish.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/layout/activity_publish.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/layout_layout_bottom_nav.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/layout/layout_bottom_nav.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/layout_activity_detail.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/layout/activity_detail.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/layout_item_note.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/layout/item_note.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_bg_message_dot.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/bg_message_dot.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/layout_fragment_feed.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/layout/fragment_feed.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/layout_fragment_profile.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/layout/fragment_profile.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_ic_post.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/ic_post.xml"
+    },
+    {
+        "merged": "com.example.redbooklite.app-debug-42:/drawable_ic_like_filled.xml.flat",
+        "source": "com.example.redbooklite.app-main-44:/drawable/ic_like_filled.xml"
+    }
+]

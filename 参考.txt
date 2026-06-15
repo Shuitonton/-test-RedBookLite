@@ -1,0 +1,733 @@
+文档说明：综合应用Android开发基础，实现一个简易版的图文发布和展示App。
+技术栈：XML  + MVVM + Repository + JSON + 瀑布流。
+Android综合示例
+│
+├── Image Loader
+│   └── Coil
+│
+├── Serialize
+│   └── Gson
+│
+├── Network
+│   └── Retrofit
+│
+├── AI
+│   ├── LLM
+│   └── AI Coding
+│
+├── Kotlin
+│
+├── UI
+│   ├── XML + View
+│   ├── Compose
+│   │   ├── Login
+│   │   └── Settings
+│   ├── Activity
+│   └── Fragment
+│
+└── Arch
+├── MVVM
+└── Jetpack
+
+技术栈
+暂时无法在飞书文档外展示此内容
+目录
+1. 工程目标与架构
+2. 阶段一：创建工程与配置依赖
+3. 阶段二：资源文件
+4. 阶段三：数据层
+5. 阶段四：Repository 与 Application
+6. 阶段五：工具类
+7. 阶段六：主界面与底部导航
+8. 阶段七：首页 Feed 瀑布流
+9. 阶段八：笔记详情与点赞
+10. 阶段九：发布笔记
+11. 阶段十：我的页面
+12. 阶段十一：Manifest 与联调
+13. 常见问题
+1. 工程目标与架构
+1.1 功能清单
+功能
+说明
+首页 Feed
+双列瀑布流，18 条种子 + 用户发布
+发布
+选图、标题、正文，写入 notes.json
+详情
+查看笔记，点赞 +1 持久化
+我的
+isMine == true 的笔记
+底部 Tab
+文字 Tab + 中间 ic_post 发布按钮
+市集 / 消息
+Toast 占位
+1.2 包结构
+com.example.redbooklite
+├── model/Note.kt
+├── data/local/NoteLocalStore.kt, SeedData.kt
+├── data/repository/NoteRepository.kt
+├── ui/feed|profile|detail|publish/
+├── util/
+├── MainActivity.kt
+└── RedBookApp.kt
+1.3 数据流
+Fragment → observe LiveData → ViewModel → Repository → NoteLocalStore(notes.json)
+Store 内用 StateFlow 持有列表，改数据后写 JSON，各页面订阅同一数据源。
+1.4 分层原则（设计思路）
+- UI 不直接读写文件，一律走 Repository，方便第二版换网络接口。
+- model 无 Android 依赖，Note 可被 Gson 序列化。
+
+阶段一：创建工程与配置依赖
+步骤 1：新建 Android 工程
+设计思路
+- 选 Empty Views Activity：配合 XML + Fragment 实现，先不引入 Compose。
+[图片]
+- Name: 输入RedBookLite获取其他你认为合适的名字。
+工程名字请使用大驼峰命名法： 多个单词相连，每个单词首字母大写。
+- Kotlin + Min SDK 24：支持 registerForActivityResult、协程等。
+[图片]
+- 第一版目标是「从0到1搭建App框架」。
+- 配置镜像。
+1. 打开项目中的 gradle/wrapper/gradle-wrapper.properties 文件
+[图片]
+找到 distributionUrl 这一行，把原来的国外地址替换成国内镜像地址：
+
+#Sun May 17 20:22:40 CST 2026
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://mirrors.aliyun.com/macports/distfiles/gradle/gradle-8.10.2-bin.zip
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+2. 配置项目依赖镜像
+使用下面镜像修改项目根目录的 settings.gradle.kts（或 settings.gradle），把仓库地址改成国内镜像，避免后续依赖下载超时：
+pluginManagement {
+    repositories {
+        // 阿里云镜像（优先使用）
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        // 备用官方仓库（镜像失效时兜底）
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        // 阿里云镜像（优先使用）
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        // 备用官方仓库
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "RedBookLite"
+include(":app")
+点击 Android Studio 右上角的 Sync Project with Gradle Files（小刷新图标）重新同步项目即可。
+[图片]
+
+测试
+编译并运行程序
+[图片]
+模拟器能打开默认界面。
+[图片]
+步骤 2：配置 Version Catalog
+设计思路
+- 将组件依赖版本集中在 libs.versions.toml，升级库只改一处。
+- 引入 Lifecycle、Fragment、RecyclerView、Gson、Coil。
+代码实现
+文件： gradle/libs.versions.toml
+[versions]
+agp = "8.12.3"
+kotlin = "2.0.21"
+coreKtx = "1.16.0"
+junit = "4.13.2"
+junitVersion = "1.3.0"
+espressoCore = "3.7.0"
+appcompat = "1.7.1"
+material = "1.12.0"
+activity = "1.10.1"
+constraintlayout = "2.2.1"
+lifecycle = "2.8.7"
+fragment = "1.8.5"
+recyclerview = "1.3.2"
+coil = "2.7.0"
+gson = "2.10.1"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+androidx-activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
+androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
+androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
+coil = { group = "io.coil-kt", name = "coil", version.ref = "coil" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+测试
+点击Sync Now按钮，Gradle Sync 成功。
+[图片]
+
+步骤 3：app 模块依赖
+设计思路
+- lifecycle-*：ViewModel + LiveData + 协程扩展。
+- recyclerview：瀑布流列表。
+- gson：List<Note> ↔ JSON。
+- coil：加载用户发布到 files/covers/ 的图片。
+代码实现
+文件： app/build.gradle.kts
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+}
+
+android {
+    namespace = "com.example.redbooklite"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.example.redbooklite"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    kotlinOptions {
+        jvmTarget = "11"
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.material)
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.gson)
+    implementation(libs.coil)
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+}
+测试
+./gradlew assembleDebug 通过。
+
+---
+步骤 4：颜色与字符串
+设计思路
+- 颜色语义化：text_primary、note_title 等，避免魔法值。
+- 文案全部放进 strings.xml。
+- note_title 单独命名：卡片标题用常规字重 #333，与详情大标题区分。
+代码实现
+文件： app/src/main/res/values/colors.xml。增加以下颜色值，注意命名规范，是小写单词用_链接。
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="red_primary">#FF2442</color>
+    <color name="text_primary">#FF333333</color>
+    <color name="note_title">#FF333333</color>
+    <color name="text_secondary">#FF999999</color>
+    <color name="nav_inactive">#FF666666</color>
+    <color name="divider">#FFEEEEEE</color>
+    <color name="divider_light">#FFF0F0F0</color>
+    <color name="page_background">#FFF5F5F5</color>
+</resources>
+文件： app/src/main/res/values/strings.xml。增加下面字符串。
+<resources>
+    <string name="app_name">RedBookLite</string>
+    <string name="tab_home">首页</string>
+    <string name="tab_market">市集</string>
+    <string name="tab_message">消息</string>
+    <string name="tab_me">我</string>
+    <string name="developing_toast">功能正在开发中，敬请期待</string>
+    <string name="feed_title">发现</string>
+    <string name="profile_title">我的笔记</string>
+    <string name="publish_title">发布笔记</string>
+    <string name="detail_title">笔记详情</string>
+    <string name="select_cover">选择封面图</string>
+    <string name="hint_title">填写标题</string>
+    <string name="hint_content">分享你的生活…</string>
+    <string name="btn_publish">发布</string>
+    <string name="empty_feed">还没有笔记，快去发布吧</string>
+    <string name="empty_profile">你还没有发布笔记</string>
+    <string name="publish_success">发布成功</string>
+    <string name="publish_need_cover">请先选择封面图</string>
+    <string name="publish_need_title">请填写标题</string>
+    <string name="like_format">%1$d</string>
+    <string name="author_me">我</string>
+    <string name="author_avatar">作者头像</string>
+</resources>
+测试
+布局预览无资源报错。
+
+步骤 5：主题
+设计思路
+- NoActionBar：顶部「发现」自己画，不用系统 ActionBar。
+- 状态栏、导航栏白色 + 浅色图标：与小红书浅色风格一致。
+代码实现
+文件： app/src/main/res/values/themes.xml
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.RedBookLite" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/white</item>
+    </style>
+
+    <style name="Theme.RedBookLite" parent="Base.Theme.RedBookLite" />
+</resources>
+测试
+冷启动后状态栏为白色。
+
+
+步骤 7：activity_main 布局
+我们首先来设计首页的UI，首页截图如下所示。这是一个典型的App首页布局，从图上看整个页面分为三部分：顶部标题(发现)，中间帖子区域，最底部的导航栏。这是从下到下的线性布局，所以可以使用LinearLayout来实现。
+[图片]
+设计思路
+- 上标题、中 FrameLayout 换 Fragment、下 include 底部栏。
+- 标题放 Activity：切换首页/我时改「发现」「我的笔记」更方便。
+- fitsSystemWindows=true：简单避开状态栏与导航栏。
+
+实现步骤
+1. 删除原有的app/src/main/res/layout/activity_main.xml中的代码。
+2. 增加LinearLayout根布局
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+</LinearLayout>
+3. 增加android:fitsSystemWindows属性。
+为了让整个首页布局内容不被系统顶部导航栏和底部状态栏遮挡，需要增加android:fitsSystemWindows属性。
+fitsSystemWindows 是 Android 中用于让视图自动适配系统窗口（状态栏、导航栏）的核心属性，核心作用是自动给 View 加 padding，避免内容被系统栏遮挡。
+
+作用：根据系统窗口（状态栏、导航栏）调整视图布局。
+true：系统自动调整该 View 的 padding，为系统窗口留出空间。
+false：不自动调整，布局可能延伸到系统窗口下方。
+
+当 fitsSystemWindows="true" 时，系统会：
+- 对透明状态栏：自动添加 paddingTop = 状态栏高度。
+- 对透明导航栏：自动添加 paddingBottom = 导航栏高度。
+具体代码如下：
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+</LinearLayout>
+
+4. 增加顶部标题(发现)按钮
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvPageTitle"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="@color/white"
+        android:gravity="center"
+        android:text="@string/feed_title"
+        android:textColor="@color/text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+</LinearLayout>
+
+5. 增加页面中间帖子区域。
+在顶部标题和底部导航栏中间区域全部是图文帖子，我们可以将这些图文看成一个整体，使用FrameLayout来装载。又考虑到图文帖子区域需要占满了除顶部标题和底部导航外的所有控件，所以要使用android:layout_weight属性：
+layout_weight是LinearLayout 专属权重属性，平分 / 按比例分配剩余空间。因为帖子区域的高度理论上是无限的，所以使用android:layout_height="0dp"不指定帖子区域高度，再将layout_weight="1"，意思是抢占屏幕上除标题和导航栏外所有空间。
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvPageTitle"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="@color/white"
+        android:gravity="center"
+        android:text="@string/feed_title"
+        android:textColor="@color/text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <FrameLayout
+        android:id="@+id/fragmentContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+
+</LinearLayout>
+
+6. 增加底部导航栏
+6.1 整体实现 
+底部导航栏如下图所示，这是典型的等分布局，由四个文字 + 中间的图标组成。等分布局可以采用上面提到的layout_weight，每个文字采用TextView，中间发布按钮采用图片。
+[图片]
+6.2 和主页布局的协作
+底部导航栏整体思路完成后，下一个问题是如何将导航栏放入到主页布局中？有两种方案：
+1. 写在 activity_main 里（一体布局）
+activity_main.xml
+├── LinearLayout（根，vertical）
+│   ├── tvPageTitle
+│   ├── 分割线
+│   ├── fragmentContainer
+│   └── LinearLayout（底栏，horizontal）  ← 底栏代码直接写在这里
+│       ├── tvTabHome
+│       ├── ...
+│       └── tvTabMe
+
+2. 独立 layout_bottom_nav + <include>
+将导航栏布局写在layout_bottom_nav 这个独立的xml中，再用include导入到activity_main.xml 中
+include 是 Android 布局 XML 中的布局复用标签，核心作用是：把一个独立的 XML 布局文件，嵌入（导入）到另一个 XML 布局中，避免重复写相同的布局代码。
+
+代码复用：把通用布局（比如标题栏、底部导航、加载框、自定义按钮）单独写一个 XML，需要用的时候直接 include 引入，不用复制粘贴。
+简化布局：把复杂的大布局拆分成多个小文件，结构更清晰，方便维护。
+统一修改：修改通用布局时，只改一个文件，所有引用它的页面都会同步生效。
+
+总结：写一次布局，到处复用。是DRY思想的典型应用。
+
+3. 方案对比
+暂时无法在飞书文档外展示此内容
+单一职责原则（SRP）: 一个类 / 一个文件只做一件事，职责唯一、功能专一。 在这里我们使用layout_bottom_nav + include来实现底部导航，activity_main只负责组装，每个组件的职责是清晰和单一的
+
+6.3  实现过程
+(1）在app/src/main/res/layout/中新建layout_bottom_nav.xml
+[图片]
+[图片]
+(2)  增加四个文案和发布图标
+四个文案和图表均使用android:layout_width="0dp"和android:layout_weight="1"，实现均分底部导航栏。下面是完整代码：
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bottomNav"
+    android:layout_width="match_parent"
+    android:layout_height="56dp"
+    android:background="@color/white"
+    android:elevation="0dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:stateListAnimator="@null"
+    android:translationZ="0dp">
+
+    <TextView
+        android:id="@+id/tvTabHome"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="@string/tab_home"
+        android:textColor="@color/text_primary"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvTabMarket"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="@string/tab_market"
+        android:textColor="@color/nav_inactive"
+        android:textSize="14sp" />
+
+    <FrameLayout
+        android:id="@+id/tabPublish"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/publish_title"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_post" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/tabMessage"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <TextView
+            android:id="@+id/tvTabMessage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="@string/tab_message"
+            android:textColor="@color/nav_inactive"
+            android:textSize="14sp" />
+
+        <View
+            android:id="@+id/viewMessageDot"
+            android:layout_width="6dp"
+            android:layout_height="6dp"
+            android:layout_gravity="center"
+            android:layout_marginStart="22dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_message_dot" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvTabMe"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="@string/tab_me"
+        android:textColor="@color/nav_inactive"
+        android:textSize="14sp" />
+</LinearLayout>
+- elevation=0、stateListAnimator=@null：去掉 Material 默认底栏阴影。
+
+其中消息按钮的边上有个小红点，小红点使用bg_message_dot.xml实现，bg_message_dot.xml代码如下。bg_message_dot.xml路径是：app/src/main/res/drawable/。
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/red_primary" />
+    <size
+        android:width="6dp"
+        android:height="6dp" />
+</shape>
+下载发布按钮资源，放到app/src/main/res/drawable-nodpi文件夹中，如果没有drawable-nodpi文件夹，就先新建一个。
+[图片]
+
+具体路径如下图所示：
+[图片]
+
+(3) 在  activity_main.xml 中使用include来使用layout_bottom_nav.xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvPageTitle"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="@color/white"
+        android:gravity="center"
+        android:text="@string/feed_title"
+        android:textColor="@color/text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <FrameLayout
+        android:id="@+id/fragmentContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <include layout="@layout/layout_bottom_nav"/>
+
+</LinearLayout>
+
+完整代码实现
+文件： app/src/main/res/layout/activity_main.xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvPageTitle"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="@color/white"
+        android:gravity="center"
+        android:text="@string/feed_title"
+        android:textColor="@color/text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <FrameLayout
+        android:id="@+id/fragmentContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <include layout="@layout/layout_bottom_nav" />
+</LinearLayout>
+
+步骤 8：MainActivity
+设计思路
+- Fragment 实例只 new 一次，切换时 replace 复用。
+- 首页/我：改标题 + Tab 粗体/颜色；市集/消息：Toast；发布：startActivity。
+- WindowCompat.setDecorFitsSystemWindows(window, true) 与 XML 配合。
+一个Activity(MainActivity)，包裹多个独立的Fragment， 例如FeedFragment, ProfileFragment。Activity扮演容器的角色。这是非常常见的架构设计，这种设计有下面优点：
+
+契合单一职责原则（SRP）：Activity 负责 “容器管理”（如底部导航、Fragment 切换），每个 Fragment 负责一个独立页面的 UI 和逻辑（比如 FeedFragment 负责首页、ProfileFragment 负责我的页面），各司其职，便于维护。
+
+提升用户体验：Fragment 切换时不会重建 Activity，页面切换更流畅（比如代码中切换首页和我的页面，无需重新初始化所有控件），且能保留每个页面的状态。
+
+代码复用性高：同一个 Fragment 可在不同 Activity 中复用（比如FeedFragment，后续若有其他页面需要展示相同内容，可直接复用。 这是DRY的应用）。
+
+适配多设备：平板等大屏设备可同时显示多个 Fragment，手机端可切换显示，适配性更强。
+
+代码实现
+文件： app/src/main/java/com/example/redbooklite/MainActivity.kt
+package com.example.redbooklite
+
+import android.content.Intent
+import android.graphics.Typeface
+import android.os.Bundle
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.fragment.app.Fragment
+import com.example.redbooklite.ui.feed.FeedFragment
+//import com.example.redbooklite.ui.profile.ProfileFragment
+//import com.example.redbooklite.ui.publish.PublishActivity
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var tvPageTitle: TextView
+    private lateinit var tvTabHome: TextView
+    private lateinit var tvTabMarket: TextView
+    private lateinit var tvTabMessage: TextView
+    private lateinit var tvTabMe: TextView
+
+    private val feedFragment = FeedFragment()
+//    private val profileFragment = ProfileFragment()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        setContentView(R.layout.activity_main)
+
+        findViewById<android.view.View>(R.id.bottomNav)?.apply {
+            elevation = 0f
+            translationZ = 0f
+        }
+
+        tvPageTitle = findViewById(R.id.tvPageTitle)
+        tvTabHome = findViewById(R.id.tvTabHome)
+        tvTabMarket = findViewById(R.id.tvTabMarket)
+        tvTabMessage = findViewById(R.id.tvTabMessage)
+        tvTabMe = findViewById(R.id.tvTabMe)
+
+        tvTabHome.setOnClickListener {
+            showFragment(feedFragment, getString(R.string.feed_title))
+            updateTabStyle(Tab.HOME)
+        }
+        tvTabMarket.setOnClickListener {
+            showDevelopingToast()
+        }
+//        findViewById<android.view.View>(R.id.tabPublish).setOnClickListener {
+//            startActivity(Intent(this, PublishActivity::class.java))
+//        }
+        findViewById<android.view.View>(R.id.tabMessage).setOnClickListener {
+            showDevelopingToast()
+        }
+//        tvTabMe.setOnClickListener {
+//            showFragment(profileFragment, getString(R.string.profile_title))
+//            updateTabStyle(Tab.ME)
+//        }
+
+        if (savedInstanceState == null) {
+            showFragment(feedFragment, getString(R.string.feed_title))
+            updateTabStyle(Tab.HOME)
+        }
+    }
+
+    private fun showFragment(fragment: Fragment, title: String) {
+        tvPageTitle.text = title
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragmentContainer, fragment)
+            .commit()
+    }
+
+    private enum class Tab {
+        HOME, ME
+    }
+
+    private fun updateTabStyle(selected: Tab) {
+        val activeColor = ContextCompat.getColor(this, R.color.text_primary)
+        val inactiveColor = ContextCompat.getColor(this, R.color.nav_inactive)
+
+        setTabTextStyle(tvTabHome, selected == Tab.HOME, activeColor, inactiveColor)
+        setTabTextStyle(tvTabMarket, false, activeColor, inactiveColor)
+        setTabTextStyle(tvTabMessage, false, activeColor, inactiveColor)
+        setTabTextStyle(tvTabMe, selected == Tab.ME, activeColor, inactiveColor)
+    }
+
+    private fun setTabTextStyle(
+        textView: TextView,
+        isSelected: Boolean,
+        activeColor: Int,
+        inactiveColor: Int
+    ) {
+        if (isSelected) {
+            textView.setTextColor(activeColor)
+            textView.setTypeface(null, Typeface.BOLD)
+        } else {
+            textView.setTextColor(inactiveColor)
+            textView.setTypeface(null, Typeface.NORMAL)
+        }
+    }
+
+    private fun showDevelopingToast() {
+        Toast.makeText(this, R.string.developing_toast, Toast.LENGTH_SHORT).show()
+    }
+}
